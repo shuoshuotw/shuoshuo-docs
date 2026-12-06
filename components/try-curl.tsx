@@ -1,7 +1,7 @@
 "use client";
 
 import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock";
-import { LoaderCircle, Play, Shuffle } from "lucide-react";
+import { LoaderCircle, Play, RotateCcw } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 
 // What the block shows: nothing yet, an answer, or a failure; a run under way keeps whichever was there
@@ -47,17 +47,17 @@ export function TryCurl() {
         {/* All three in one slot, the one for now shown: they cross-fade rather than swap */}
         <span className="try-icon" data-icon={loading ? "wait" : shown.kind === "empty" ? "play" : "again"} aria-hidden="true">
           <Play size={18} data-for="play" />
-          <Shuffle size={18} data-for="again" />
+          <RotateCcw size={18} data-for="again" />
           <LoaderCircle size={18} data-for="wait" className="try-spin" />
         </span>
-        {shown.kind === "empty" ? "在這裡執行" : "再抽一句"}
+        {shown.kind === "empty" ? "試著在這裡執行" : "再抽一句"}
       </button>
       {/* There from the start, empty until the first run; each answer comes in as the tabs' text does */}
       <output ref={output} className="try-output" aria-live="polite">
         <CodeBlock title="回應 · text/plain" className="try-response" allowCopy={shown.kind === "text"}>
           <Pre>
             <span key={shown.kind === "text" ? shown.text : shown.kind} className={shown.kind === "empty" ? "try-empty" : "try-text"}>
-              {shown.kind === "text" ? shown.text : shown.kind === "failed" ? "沒有連上 API，請稍後再試。" : "這裡空空如也(∠・ω< )⌒☆！"}
+              {shown.kind === "text" ? shown.text : shown.kind === "failed" ? "與 API 連線失敗 :(" : "這裡空空如也(∠・ω< )⌒☆！"}
             </span>
           </Pre>
         </CodeBlock>

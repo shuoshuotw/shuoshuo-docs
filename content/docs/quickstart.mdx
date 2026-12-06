@@ -1,43 +1,114 @@
 ---
 title: 快速開始
-description: 取得 API Key、送出第一個請求，再把說說放到部落格上。
+description: 試著送出第一個請求，取得 API Key，再把說說放到你的網站上。
 ---
 
-## 第一個請求
+## 送出你的第一個請求
 
-讀取不需要金鑰：
+import { TryCurl } from "@/components/try-curl";
+
+如果您僅是想要取得一句說說，那麼您可以不需取得 API Key。   
+您可以在這裡試著呼叫此端點：
+
+```bash
+curl "https://api.shuoshuotw.xyz/v1/quotes/random?format=text"
+```
+
+<TryCurl />
+
+這就是全部。對於 Header 不帶 Authorization 的匿名呼叫，速率限制是 60次/分鐘。   
+對於更詳細的限流策略，請參閱[速率限制](/rate-limits)
+
+## 取得更多資訊
+
+如果你想要取得說說的更多資訊，你可以將 `?format=text` 移除，API 會回傳 JSON 格式的資料，包含類別、來源與提交者：
 
 ```bash
 curl "https://api.shuoshuotw.xyz/v1/quotes/random"
 ```
 
+例如，你可能會收到以下的資料
+
+```json
+{
+  "data": {
+    "id": "8c996163-ec89-4807-8522-d1d3e8ac4e5b",
+    "stats": {
+      "like_count": 114,
+      "comment_count": 514,
+      "favorite_count": 1919810
+    },
+    "length": 26,
+    "status": "published",
+    "content": "正確行事值得你努力一生，糾正錯誤，卻值得人押上性命。",
+    "category": {
+      "key": "game",
+      "name": "遊戲"
+    },
+    "edited_at": null,
+    "submitter": {
+      "id": "45d2a475-7c3c-4231-bfe8-e0e18ee950a1",
+      "deleted": false,
+      "username": "說說官方",
+      "verified": true,
+      "avatar_url": null
+    },
+    "created_at": "2026-11-07T12:09:45.961Z",
+    "commit_from": "web",
+    "source_from": "明日方舟"
+  },
+  "meta": {
+    "request_id": "req_N1JU-Y0NSa1g6kUSE1d3sU"
+  }
+}
+```
+
+如果你還想限定特定類別、或者限定說說的字數，你可以這麼做：
+
+```bash
+curl "https://api.shuoshuotw.xyz/v1/quotes/random?categories=anime,game&max_length=40"
+```
+
+更詳細的用法，請參閱 [API - 取得隨機說說](/api/getRandomQuote)；完整類別清單請參閱[類別](/concepts/categories)。
+
 ## 取得 API Key
 
-需要更高的額度，或要替使用者寫入時才需要金鑰。
+<Callout type="info">如果您想要建立永久有效的 API Key，請先至您的安全設置中允許永久 API Key。</Callout>
+<Callout type="warning">當您的帳號受到處分時，您的 API Key 提交權限也會同步受到影響。若您的帳號遭到停權，您所建立的 API Key 也將被系統一併撤銷。</Callout>
 
-1. 到 [shuoshuotw.xyz](https://shuoshuotw.xyz/login) 登入。
-2. 開啟[個人中心的 API Key](https://shuoshuotw.xyz/me/api-keys)，按「建立 API Key」。
-3. 為它命名並勾選需要的權限（見[認證](/authentication#scope)）。
-4. **立刻存下金鑰**。它只會顯示這一次，之後只看得到前綴。
+1. 前往您的帳號設定來[建立 API Key](https://shuoshuotw.xyz/me/api-keys)
+2. 為其命名，配置這把 API Key 的權限，並設定它的有效期限。
+3. **請妥善保存好您的金鑰**，為了您的帳號安全，此金鑰只會顯示一次。
+4. 請勿將您的金鑰告訴他人，或者直接寫入欲公開的程式碼中。我們建議您將金鑰存放於環境變數，或者受信任的 Secret Manager 中。若因您的金鑰外洩導致帳號遭到處分，說說將不會提供任何補救措施。
 
-把金鑰放在環境變數裡，不要寫進程式碼：
+## 使用示例
 
-```bash
-export SHUOSHUO_API_KEY="shuoshuo_live_..."
+### Python
+```python
+import requests
+
+headers = {
+  "Authorization": f"Bearer {your_shuoshuo_api_key}",
+  # 在這裡設定您的 API Key 與其他 Request header（optional）
+}
+
+response = requests.get("https://api.shuoshuotw.xyz/v1/quotes/random", timeout=5, headers=headers)
+if not response.ok:
+    error = response.json()["error"]
+    raise RuntimeError(f"{error['code']}: {error['message']}")
+quote = response.json()["data"]
+print(f"{quote['content']}——{quote['source_from']}")
 ```
 
-用 `Authorization` 標頭帶上它：
 
-```bash
-curl -H "Authorization: Bearer $SHUOSHUO_API_KEY" "https://api.shuoshuotw.xyz/v1/quotes/random"
-```
-
-<Callout type="warn">金鑰絕對不能放在網址裡。查詢字串帶憑證會直接回 `CREDENTIAL_IN_QUERY`，因為網址會留在記錄檔與瀏覽紀錄裡。</Callout>
-
-## JavaScript
-
+### JavaScript
 ```js
-const response = await fetch("https://api.shuoshuotw.xyz/v1/quotes/random");
+const response = await fetch("https://api.shuoshuotw.xyz/v1/quotes/random", {
+  headers: {
+    "Authorization": `Bearer ${your_shuoshuo_api_key}`,
+    // 在這裡設定您的 API Key 與其他 Request header（optional）
+  }
+});
 if (!response.ok) {
   const { error } = await response.json();
   throw new Error(`${error.code}: ${error.message}`);
@@ -46,22 +117,11 @@ const { data } = await response.json();
 console.log(`${data.content}——${data.source_from}`);
 ```
 
-## Python
+## 在您的網頁上直接嵌入
 
-```python
-import requests
+如果您只是想以最簡易的形式在您的網頁中插入ㄧ句說說，您可以直接直接將以下程式碼放入您的 HTML 文件中，無須撰寫額外的程式碼，也無須申請 API Key。
 
-response = requests.get("https://api.shuoshuotw.xyz/v1/quotes/random", timeout=5)
-if not response.ok:
-    error = response.json()["error"]
-    raise RuntimeError(f"{error['code']}: {error['message']}")
-quote = response.json()["data"]
-print(f"{quote['content']}——{quote['source_from']}")
-```
-
-## 放到部落格上
-
-把這段貼進頁面，不需要金鑰：
+<Callout type="warning">直接在前端文件中嵌入 API Key 會導致您的金鑰直接暴露於公開的程式碼中。在您使用此方式呼叫說說 API 時，我們非常不建議您在 Request Header 中加入 API Key。</Callout>
 
 ```html
 <p id="shuoshuo">載入中</p>
@@ -69,7 +129,7 @@ print(f"{quote['content']}——{quote['source_from']}")
   fetch("https://api.shuoshuotw.xyz/v1/quotes/random?format=text")
     .then((response) => (response.ok ? response.text() : Promise.reject(response.status)))
     .then((text) => {
-      // textContent，不是 innerHTML：說說是使用者提交的內容
+      // 在解析說說時，請務必使用 `.textContent`，使用 `.innerHTML` 可能會導致 XSS 攻擊，詳情請參閱安全。
       document.getElementById("shuoshuo").textContent = text;
     })
     .catch(() => {
@@ -78,23 +138,20 @@ print(f"{quote['content']}——{quote['source_from']}")
 </script>
 ```
 
-<Callout type="error">不要在網頁前端放 API Key，任何人都看得到。公開讀取不需要金鑰；真的需要時，請從你自己的伺服器呼叫。詳見[安全](/security)。</Callout>
+## 發生錯誤時
 
-## 出錯時
-
-每個錯誤都是同一種格式，並附上說明頁連結：
-
+當發生錯誤時，您的程式會收到我們 API 回傳的錯誤訊息，他可能長得像這樣：
 ```json
 {
   "error": {
-    "code": "NO_QUOTE_MATCHED",
+    "code": "QUOTE_NOT_FOUND",
     "status": 404,
-    "message": "沒有符合條件的說說",
-    "message_en": "No quote matches these filters",
-    "docs_url": "https://docs.shuoshuotw.xyz/errors#NO_QUOTE_MATCHED",
-    "request_id": "req_01JBXR2M8E7QK4T9"
+    "message": "找不到這則說說",
+    "message_en": "Quote not found",
+    "docs_url": "https://docs.shuoshuotw.xyz/errors#QUOTE_NOT_FOUND",
+    "request_id": "req_N1JU-Y0NSa1g6kUSE1d3sU"
   }
 }
 ```
-
-程式請判斷 `code`，訊息文字可能調整。回報問題時附上 `request_id`。完整清單見[錯誤碼](/errors)。
+您的程式可以根據 `code` 與 `status` 來判斷錯誤的類型，並依照您的需求做出相應的處理。詳細的錯誤訊息列表，請參閱[錯誤訊息](/concepts/errors)。   
+若您認為是我們的服務出了問題，在您與我們的支援團隊聯繫時，請同時提供請求識別碼 （`request_id`），以便我們快速追蹤問題。
