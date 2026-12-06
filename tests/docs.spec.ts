@@ -84,14 +84,18 @@ test.describe("E2E-09: the docs match the API", () => {
     expect(runCurl(commands.find((command) => command.includes("Authorization"))!, { SHUOSHUO_API_KEY: "shuoshuo_test_nope_nope" }).trim().endsWith("401")).toBe(true);
   });
 
-  test("the Playground sends a request and shows the answer", async ({ page }) => {
+  test("the Playground sends a request and shows the answer, with no key on a public endpoint", async ({ page }) => {
     await pointApiAtCore(page);
     await page.goto("/api/getRandomQuote");
-    await page.getByRole("button", { name: "在 Playground 試用" }).click();
-    const requests: string[] = [];
-    page.on("request", (request) => requests.push(request.url()));
+    await page.getByRole("button", { name: "在 Playground 中試試？" }).click();
+    const sent: (string | undefined)[] = [];
+    page.on("request", (request) => {
+      if (request.url().startsWith(`${API}/v1/quotes/random`)) sent.push(request.headers().authorization);
+    });
     await page.getByRole("button", { name: "送出" }).click();
-    await expect.poll(() => requests.some((url) => url.startsWith(`${API}/v1/quotes/random`))).toBe(true);
+    await expect.poll(() => sent.length).toBeGreaterThan(0);
+    // The Bearer field left blank sends no Authorization at all: a bare `Bearer` is a 401 TOKEN_INVALID (§4.2)
+    expect(sent[0]).toBeUndefined();
     await expect(page.getByRole("dialog").getByText("request_id").first()).toBeVisible();
   });
 
@@ -111,6 +115,7 @@ test.describe("E2E-09: the docs match the API", () => {
     expect(error.docs_url).toBe(`https://docs.shuoshuotw.xyz/errors#${error.code}`);
 
     await page.goto(`/errors#${error.code}`);
+    await expect(page).toHaveURL(`/concepts/errors#${error.code}`);
     await expect(page.locator(`[id="${error.code}"]`)).toBeVisible();
     await expect(page.locator(`[id="${error.code}"]`)).toBeInViewport();
 
@@ -133,9 +138,18 @@ test.describe("E2E-09: the docs match the API", () => {
   });
 
   test("UI-12: the docs say 說說, never 語錄", async ({ page }) => {
-    for (const path of ["/", "/quickstart", "/security", "/errors", "/migrate-from-hitokoto", "/terms"]) {
+    for (const path of ["/", "/quickstart", "/security", "/concepts/errors", "/migrate-from-hitokoto", "/terms"]) {
       await page.goto(path);
       expect(await page.locator("body").innerText(), path).not.toContain("語錄");
     }
+  });
+
+  test("||spoiler|| stays hidden until it is clicked, and its marks are gone", async ({ page }) => {
+    await page.goto("/concepts/categories");
+    const spoiler = page.getByRole("button", { name: "顯示隱藏的內容" });
+    await expect(spoiler.locator(".spoiler-text")).toHaveCSS("filter", "blur(5px)");
+    await spoiler.click();
+    await expect(page.locator(".spoiler[data-shown] .spoiler-text")).toHaveCSS("filter", "blur(0px)");
+    expect(await page.locator("article").innerText()).not.toContain("||");
   });
 });
