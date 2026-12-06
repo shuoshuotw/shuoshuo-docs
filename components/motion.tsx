@@ -5,9 +5,9 @@ import { useEffect } from "react";
 // The main site's controls (shuoshuo-client motion/press.ts), with the wordmark in place of its own. Not a select's
 // trigger: its list opens over it on the press and is placed from it then
 const PRESSABLE = "button:not([disabled], [aria-haspopup='listbox']), [role='button']:not([aria-disabled='true']), [role='link'], a:has(> .docs-wordmark)";
-// What ripples when clicked: the buttons, as every HeroUI Button does on the main site, and the sidebar's links, as its
-// column of links does
-const RIPPLES = "button:not([disabled], [aria-haspopup='listbox']), #nd-sidebar a";
+// What ripples when clicked: the buttons (the 404 page's are links), as every HeroUI Button does on the main site, and
+// the sidebar's links, as its column of links does
+const RIPPLES = "button:not([disabled], [aria-haspopup='listbox']), .missing-actions a, #nd-sidebar a";
 
 // A little past its size and back, so letting go reads as a spring rather than a fade. Gentler than the main site's
 // (1.07, then 0.98): on the docs' long columns of links the full spring read as a wobble

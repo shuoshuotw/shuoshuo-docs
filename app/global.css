@@ -630,6 +630,14 @@ pre {
   letter-spacing: 0.02em;
 }
 
+/* The Playground's button in an API page's address bar: 7px from the bar's edge on all three sides, its corners
+   concentric with the bar's (Fumadocs' 5px are set for a bar of 12px corners, where the site's is 18px) */
+#nd-page .min-h-11 > button[aria-haspopup="dialog"] {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: calc(var(--radius-xl) - 7px);
+}
+
 /* An API page lays its examples in a column of their own once it is wide enough (fumadocs-openapi: 400px beside the
    rest, past 56rem). The buttons at its foot keep to the left column with the rest instead of reaching under them */
 #nd-page:has([class*="@4xl:w-[400px]"]) {
@@ -708,6 +716,12 @@ pre {
 
 #nd-sidebar [data-radix-scroll-area-viewport] :is(a[data-active="false"], button[aria-expanded]):hover {
   background-color: transparent;
+}
+
+/* A tag folder the reader shut, opened by a link into it (components/sidebar-follow.tsx): at once, at its full height, so
+   the sidebar can scroll to the page's row */
+#nd-sidebar[data-opening] [data-state="open"] {
+  animation-duration: 0s;
 }
 
 .sidebar-glow {
@@ -858,6 +872,61 @@ pre {
   }
 }
 
+/* How an endpoint can be called (components/access.tsx): one row of chips at the head of every endpoint's page, a
+   tick in the site's green for a way that works and a cross in its red, the error callout's, for one that does not */
+.access {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.access li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 12px 4px 9px;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 999px;
+  background: var(--color-fd-card);
+  color: var(--color-fd-foreground);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.access li[data-on="false"] {
+  color: var(--color-fd-muted-foreground);
+}
+
+.access svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.5;
+}
+
+.access li[data-on="true"] svg {
+  color: var(--done);
+}
+
+.access li[data-on="false"] svg {
+  color: var(--brand-red);
+}
+
+.dark .access li[data-on="false"] svg {
+  color: #ff6b57;
+}
+
+.access code {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--color-fd-muted);
+  font-size: 12.5px;
+}
+
 /* Callouts (components/callout.tsx): lit by a lamp of their own colour at the icon instead of a rule at the edge. The
    lamp breathes, brightening and dimming slowly; the icon sits bare in its light, and the words at the reading size.
    Their colours are the site's own rather than Fumadocs' */
@@ -895,7 +964,8 @@ pre {
   --callout-color: #ca8a04;
 }
 
-.dark .callout {
+/* Only info's: a bare .dark .callout came after the success rule above and turned it blue */
+.dark .callout[data-type="info"] {
   --callout-color: #60a5fa;
 }
 
@@ -973,6 +1043,45 @@ pre {
   .callout::before,
   .callout-icon {
     animation: none;
+  }
+}
+
+/* `||hidden||` (components/spoiler.tsx): the words themselves blurred, with no box around them, so their haze
+   thins into the line on every side; a click brings them into focus where they stand. The blur is on the words
+   only, so the focus ring stays sharp, and a link or code inside waits for the click too */
+.spoiler {
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.spoiler-text {
+  filter: blur(5px);
+  opacity: 0.6;
+  transition:
+    filter var(--duration-slow) var(--ease-smooth-out),
+    opacity var(--duration-slow) var(--ease-smooth-out);
+}
+
+.spoiler:hover .spoiler-text {
+  opacity: 0.8;
+}
+
+.spoiler:not([data-shown]) .spoiler-text * {
+  pointer-events: none;
+}
+
+.spoiler[data-shown] {
+  cursor: auto;
+}
+
+.spoiler[data-shown] .spoiler-text {
+  filter: blur(0);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spoiler-text {
+    transition: none;
   }
 }
 
@@ -1116,6 +1225,141 @@ html {
    its corners and its shadow off, and the shadow here had put one back, under its bottom edge */
 :is(figure.shiki, .fd-codeblock):not([class*="rounded-none"], [class*="shadow-none"]) {
   box-shadow: var(--shadow-soft);
+}
+
+/* A block with no title keeps its copy button in its top corner (top-3, 24px tall), right beside the 5px scrollbar
+   Fumadocs gives a long block: the bar's track starts below the button instead */
+figure.shiki:has(> .absolute.top-3) > .fd-scroll-container::-webkit-scrollbar-track:vertical {
+  margin-top: 2.75rem;
+}
+
+/* ---------- 404: the main site's (shuoshuo-client styles/components.css .missing) ---------- */
+
+/* The picture and the words as one group in the middle of the screen */
+.missing {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 24px;
+  min-height: 100svh;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+/* The stickers are drawn white-edged, so they hold on either ground. Cropped to them (rows 116 to 1018 of 1080, with
+   24px above and below), so the picture and the words centre as one group */
+.missing-art {
+  width: min(400px, 76vw);
+  height: auto;
+  aspect-ratio: 1920 / 950;
+  object-fit: cover;
+  object-position: 50% 71%;
+}
+
+.missing-text {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.missing-text h1 {
+  font-size: clamp(28px, 1.4rem + 1.6vw, 44px);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+}
+
+.missing-text p {
+  color: var(--color-fd-muted-foreground);
+}
+
+.missing-poem {
+  color: var(--color-fd-foreground);
+  font-size: 1.05em;
+  font-weight: 500;
+  transition: opacity var(--duration-slow) var(--ease-in-out);
+}
+
+.missing-poem[data-shown="false"] {
+  opacity: 0;
+}
+
+/* The wordmark's two strokes as a caret (shuoshuo-client styles/chrome.css), where the missing character would go.
+   Widths and offsets snap to whole pixels, so the two strokes never render at different widths */
+.caret {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 1em;
+  margin-left: 0.08em;
+  vertical-align: -0.14em;
+  animation: caret-blink 1.1s steps(1) infinite;
+}
+
+.caret::before,
+.caret::after {
+  content: "";
+  position: absolute;
+  top: 0.06em;
+  width: max(2px, round(0.07em, 1px));
+  background: var(--brand-red);
+}
+
+.caret::before {
+  left: round(0.08em, 1px);
+  height: 0.6em;
+}
+
+.caret::after {
+  left: round(0.24em, 1px);
+  height: 0.92em;
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.missing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.missing-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid color-mix(in oklab, var(--color-fd-foreground) 18%, transparent);
+  border-radius: 9999px;
+  font-size: 14px;
+  transition: opacity 150ms ease-out;
+}
+
+.missing-actions a:first-child {
+  border: 0;
+  background: var(--color-fd-foreground);
+  color: var(--color-fd-background);
+}
+
+.missing-actions a:hover {
+  opacity: 0.88;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    animation: none;
+  }
+
+  .missing-poem,
+  .missing-actions a {
+    transition: none;
+  }
 }
 
 .try-curl {
