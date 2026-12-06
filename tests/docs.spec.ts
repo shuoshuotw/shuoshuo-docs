@@ -62,26 +62,30 @@ async function newApiKey() {
 }
 
 test.describe("E2E-09: the docs match the API", () => {
-  test("the home page's commands work, and running one here shows a quote", async ({ page }) => {
+  test("the quickstart's commands work, and running one here shows a quote", async ({ page }) => {
     await pointApiAtCore(page);
-    await page.goto("/");
+    await page.goto("/quickstart");
     const commands = await curlCommands(page);
     expect(commands.length).toBeGreaterThanOrEqual(3);
     for (const command of commands) expect(runCurl(command).trim().endsWith("200"), command).toBe(true);
 
-    await page.getByRole("button", { name: "在這裡執行" }).click();
+    await page.getByRole("button", { name: "試著在這裡執行" }).click();
     await expect(page.locator(".try-output")).not.toBeEmpty();
     await expect(page.getByRole("button", { name: "再抽一句" })).toBeVisible();
   });
 
-  test("the quickstart's commands work, with and without a key", async ({ page }) => {
+  test("the quickstart's JavaScript example works with a key, and says why a rejected key fails", async ({ page }) => {
     await page.goto("/quickstart");
-    const commands = await curlCommands(page);
-    expect(commands.length).toBeGreaterThanOrEqual(2);
-    const key = await newApiKey();
-    for (const command of commands) expect(runCurl(command, { SHUOSHUO_API_KEY: key }).trim().endsWith("200"), command).toBe(true);
-    // A key the API rejected would have failed above; this one proves the variable is used at all
-    expect(runCurl(commands.find((command) => command.includes("Authorization"))!, { SHUOSHUO_API_KEY: "shuoshuo_test_nope_nope" }).trim().endsWith("401")).toBe(true);
+    const example = (await page.locator("pre").allInnerTexts()).find((text) => text.includes("await fetch") && text.includes("your_shuoshuo_api_key"));
+    expect(example).toBeDefined();
+    // Run as a reader would paste it, with the key in the variable it names and the host pointed at the local Core
+    const AsyncFunction = (async () => {}).constructor as new (...names: string[]) => (...values: unknown[]) => Promise<void>;
+    const run = new AsyncFunction("your_shuoshuo_api_key", "console", example!.replaceAll(API, CORE));
+    const printed: string[] = [];
+    await run(await newApiKey(), { log: (line: string) => printed.push(line) });
+    expect(printed).toHaveLength(1);
+    // A key the API rejected throws with its code; this proves the variable is used at all
+    await expect(run("shuoshuo_test_nope_nope", { log: () => {} })).rejects.toThrow(/^API_KEY_INVALID: /);
   });
 
   test("the Playground sends a request and shows the answer, with no key on a public endpoint", async ({ page }) => {
@@ -101,12 +105,12 @@ test.describe("E2E-09: the docs match the API", () => {
 
   test("§14.1: personal endpoints have no Send button and say why; writes warn", async ({ page }) => {
     await page.goto("/api/getMe");
-    await expect(page.getByText("無法在文檔站試用")).toBeVisible();
-    await expect(page.getByRole("button", { name: "在 Playground 試用" })).toHaveCount(0);
+    await expect(page.getByText("此端點無法在 Playground 中試用")).toBeVisible();
+    await expect(page.getByRole("button", { name: "在 Playground 中試試？" })).toHaveCount(0);
 
     await page.goto("/api/createQuote");
-    await expect(page.getByText("會動到真實資料")).toBeVisible();
-    await expect(page.getByRole("button", { name: "在 Playground 試用" })).toBeVisible();
+    await expect(page.getByText("會操作到真實資料")).toBeVisible();
+    await expect(page.getByRole("button", { name: "在 Playground 中試試？" })).toBeVisible();
   });
 
   test("every error Core can send has its anchor, as docs_url promises", async ({ page }) => {
@@ -127,7 +131,7 @@ test.describe("E2E-09: the docs match the API", () => {
   test("search finds Chinese text in the static index", async ({ page }) => {
     await page.goto("/");
     await page.locator("button[data-search-full]:visible").first().click();
-    await page.getByPlaceholder("搜尋", { exact: true }).fill("跳脫");
+    await page.getByPlaceholder("搜尋些什麼？", { exact: true }).fill("跳脫");
     await expect(page.getByRole("dialog").getByText("安全").first()).toBeVisible();
   });
 
