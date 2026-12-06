@@ -12,6 +12,7 @@ const types = {
   ".json": "application/json",
   ".woff2": "font/woff2",
   ".svg": "image/svg+xml",
+  ".webp": "image/webp",
 };
 
 function resolve(pathname) {
