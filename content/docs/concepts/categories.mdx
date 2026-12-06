@@ -1,26 +1,85 @@
 ---
-title: 類別
-description: 13 個類別的 key 與名稱。
+title: 說說類別
+description: 說說目前提供之 13 種短句類別與其鍵值名稱。
 ---
 
-篩選時使用英文 key，多個以逗號分隔：`categories=anime,game`。打錯 key 會回 400，不會默默回傳別的類別。
+## 請求範例
 
-| Key | 名稱 |
+本頁收錄了說說目前提供之 13 種短句類別與其鍵值名稱，您可以在請求說說時使用這些鍵值來篩選或排除特定類別的短句。
+您可以使用 `categories` 與 `exclude_categories` 來篩選或排除特定類別的短句。對於多個鍵值，您可以使用半形逗號 `,` 來進行分隔，例如：
+
+- 隨機請求說說，並僅限動畫與遊戲類別：
+
+```bash
+curl https://api.shuoshuotw.xyz/v1/quotes/random?categories=anime,game
+```
+
+- 隨機請求說說，並排除文學與 AI 類別：
+
+```bash
+curl https://api.shuoshuotw.xyz/v1/quotes/random?exclude_categories=literature,ai
+```
+
+<Callout type="info">
+若套用您的篩選條件後，說說找不到任何符合條件的短句，API 將回傳 [404 `NO_QUOTE_MATCHED`](/concepts/errors#NO_QUOTE_MATCHED) 錯誤。
+</Callout>
+
+<Callout type="warning">
+您不得在一個請求中同時併用 `categories` 與 `exclude_categories` 參數。如果你這麼做了，您將會收到 [400 `CATEGORY_FILTER_CONFLICT`](/concepts/errors#CATEGORY_FILTER_CONFLICT) 錯誤。   
+||老大，我們不能既要又要，你說對吧（惱||
+</Callout>
+
+## 類別鍵值對照表
+
+<Callout type="info">
+若說說找不到您指定的鍵值（或者輸入錯誤）， API 將回傳 [400 `VALIDATION_FAILED`](/concepts/errors#VALIDATION_FAILED) 錯誤。
+</Callout>
+
+| 類別名稱（同說說主站） | Key |
 |---|---|
-| `anime` | 動畫 |
-| `manga` | 漫畫 |
-| `game` | 遊戲 |
-| `music` | 音樂 |
-| `literature` | 文學 |
-| `original` | 原創 |
-| `flim` | 影視 |
-| `poetry` | 詩詞 |
-| `internet` | 網路 |
-| `philosophy` | 哲學 |
-| `anti-motiv` | 毒雞湯 |
-| `ai` | AI |
-| `other` | 其他 |
+| 動畫 | `anime` |
+| 漫畫 | `manga` |
+| 遊戲 | `game` |
+| 音樂 | `music` |
+| 文學 | `literature` |
+| 原創 | `original` |
+| 影視 | `flim` |
+| 詩詞 | `poetry` |
+| 網路 | `internet` |
+| 哲學 | `philosophy` |
+| 毒雞湯 | `anti-motiv` |
+| AI | `ai` |
+| 其他 | `other` |
 
-也可以用 [`GET /v1/categories`](/api/listCategories) 取得這份清單。
+隨著 API 與服務的更新與迭代，說說可能會新增或移除某些類別；抑或者針對部分類別的查詢鍵值做出調整。   
+為此，您的應用程式可以使用 [GET `/v1/categories`](/api/listCategories) 來動態取得最新的鍵值清單與其中英名稱，這麼做可以免去在程式中硬編碼類別名稱與鍵值的麻煩，您也無須顧慮因為說說 API 更新而導致程式發生錯誤。
 
-`categories` 與 `exclude_categories` 不可併用，否則回 400 `CATEGORY_FILTER_CONFLICT`。篩選後沒有任何說說時回 404 `NO_QUOTE_MATCHED`。
+對於此端點回傳之資料結構，您可以參考如下範例：
+
+```json
+{
+  "data": [
+    {
+      "key": "anime",
+      "name": "動畫",
+      "name_en": "Anime"
+    },
+    {
+      "key": "manga",
+      "name": "漫畫",
+      "name_en": "Manga"
+    },
+    ......
+    {
+      "key": "other",
+      "name": "其他",
+      "name_en": "Other"
+    }
+  ],
+  "meta": {
+    "request_id": "req_N1JU-Y0NSa1g6kUSE1d3sU"
+  }
+}
+```
+
+此處未載明該端點回傳之完整資料，若有需要，請前往 API 端點說明文件 [GET `/v1/categories`](/api/listCategories) 查看完整的回傳資料結構，或於 Playground 中試用。

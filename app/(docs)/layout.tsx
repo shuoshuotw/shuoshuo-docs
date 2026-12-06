@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { GitHubIcon, Logo } from "@/components/marks";
 import { PageTurn } from "@/components/page-turn";
 import { RailTheme } from "@/components/rail-theme";
+import { SidebarFollow } from "@/components/sidebar-follow";
 import { source } from "@/lib/source";
 
 /**
@@ -32,14 +33,18 @@ function foldTags(tree: Root): Root {
 const mark = (icon: ReactNode) => <div className="size-full [&_svg]:size-full max-md:rounded-md max-md:border max-md:bg-fd-secondary max-md:p-1.5">{icon}</div>;
 
 const PARTS = [
-  { title: "開始使用", description: "上手、認證、限流與錯誤", icon: mark(<Rocket className="text-fd-primary" />), of: (url: string) => !url.startsWith("/concepts/") && !url.startsWith("/api/") },
-  { title: "共用規範", description: "回應格式、分頁與類別", icon: mark(<BookOpenText className="text-sky-500" />), of: (url: string) => url.startsWith("/concepts/") },
-  { title: "API 參考", description: "API Key 能呼叫的每個端點", icon: mark(<Braces className="text-emerald-500" />), of: (url: string) => url.startsWith("/api/") },
+  { title: "開始使用", description: "快速上手說說 API", icon: mark(<Rocket className="text-fd-primary" />), of: (url: string) => !url.startsWith("/concepts/") && !url.startsWith("/api/") },
+  { title: "共用規格", description: "共通回應格式、錯誤訊息與類別", icon: mark(<BookOpenText className="text-sky-500" />), of: (url: string) => url.startsWith("/concepts/") },
+  { title: "API 端點", description: "能使用 API Key 呼叫的端點", icon: mark(<Braces className="text-emerald-500" />), of: (url: string) => url.startsWith("/api/") },
 ];
 
 export default function Layout({ children }: { children: ReactNode }) {
   const tree = foldTags(source.getPageTree());
   const order = flattenTree(tree.children).map(({ url }) => url);
+  // Each API page's tag folder, by the page's URL: components/sidebar-follow.tsx opens it should the reader have shut it
+  const tags = Object.fromEntries(
+    tree.children.flatMap((node) => (node.type === "folder" ? flattenTree(node.children).map(({ url }) => [url, String(node.name)]) : [])),
+  );
   const tabs = PARTS.map(({ of, ...part }) => {
     const urls = order.filter(of);
     return { ...part, url: urls[0]!, urls: new Set(urls) };
@@ -67,7 +72,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           icon: (
             <span className="docs-github">
               <GitHubIcon />
-              ShuoShuo
+              ShuoShuoTaiwan
             </span>
           ),
         },
@@ -75,6 +80,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     >
       {children}
       <PageTurn order={order} />
+      <SidebarFollow tags={tags} />
       <RailTheme />
     </DocsLayout>
   );

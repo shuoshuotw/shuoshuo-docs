@@ -1,45 +1,72 @@
 ---
-title: 限流
-description: 額度表、回應標頭與退避範例。
+title: 速率限制
+description: 相關操作的速率限制與退避範例
 ---
 
-## 額度
+## 速率限制
 
-每分鐘的請求數。沒有每日或每月上限。
+<Callout type="warning">實際速率限制可能會因伺服器負載、使用者行為、系統風控等因素而有所調整。說說開發團隊保留所有解釋權。</Callout>
 
-| 類別 | 匿名（IP） | 使用者 | API Key | 適用於 |
+為了確保核心服務的穩定性，說說 API 針對不同的操作與使用者類型，設置了不同的速率限制。   
+- 說說 API 針對以下操作設定每分鐘的請求上限：
+
+| 操作類型 | 匿名（IP） | 使用者 | API Key | 此限制適用於 |
 |---|---|---|---|---|
-| 公開讀取 | 60 | 300 | 1,200（同帳號所有金鑰合計 3,000） | 說說、留言、公開個人頁 |
-| 個人讀取 | — | 120 | 300 | `/v1/me` |
-| 寫入 | — | 60 | 120 | 提交、編輯、留言、按讚、收藏 |
-| 敏感操作 | — | 10 | — | 隱私設定、檢舉、申訴 |
+| 公開讀取 | 60 / min | 300 / min | 1,200 / min（合計 3,000 / min）（註1） | 說說、留言、公開個人頁 |
+| 個人讀取 | — | 120 / min | 300 / min | `/v1/me` |
+| 文字寫入 | — | 10 / min | 20 / min（合計 50 / min）（註1） | 提交、編輯說說說與留言 |
+| 其他寫入 | — | 60 / min | 120 / min（合計 600 / min）（註1） | 按讚、收藏、刪除、置頂等 |
+| 敏感操作 | — | 10 / min | — | 隱私設定、檢舉、申訴 |
 
-少數帳號動作另有每小時上限，兩者都要符合：
+- 說說 API 針對以下操作設定每小時的請求上限：
 
-| 動作 | 每使用者 |
+| 操作類型 | 使用者 |
 |---|---|
-| API Key 建立、刪除 | 20 / 小時 |
-| API Key 重新產生 | 10 / 小時 |
-| 修改使用者名稱 | 5 / 小時 |
-| 刪除帳號 | 3 / 小時 |
+| API Key 建立、刪除 | 20 / hr |
+| API Key 重新產生 | 10 / hr |
+| 修改使用者名稱 | 5 / hr |
+| 刪除帳號 | 3 / hr |
 
-憑證驗證另有以 IP 計算的保護：每分鐘最多驗證 120 次，失敗最多 20 次。超過時回 429，`details.scope` 為 `auth_guard`。
+- *註1：除原有限制外，同帳號下的所有 API Key 亦共享一個總額限制，您帳號下的所有 API Key 之請求總和不得超過此限制。這麼做是為了防止使用者創建多個 API Key 並輪換使用，以此繞過說說 API 的速率限制。
 
-## 標頭
+## 回應標頭
+
+若您的部分請求提前到達上限，將觸發速率限制。   
+除此之外，說說 API 亦會在每一次請求的回應標頭中提供以下資訊（註2），您的應用程式可以根據以下資訊提前做出相應的退避策略：   
 
 | 標頭 | 意義 |
 |---|---|
-| `RateLimit-Limit` | 這個視窗的額度 |
-| `RateLimit-Remaining` | 剩餘次數 |
-| `RateLimit-Reset` | 距離重置的秒數 |
-| `Retry-After` | 僅 429，應該等待的秒數 |
+| `RateLimit-Limit` | 此視窗（註3）中額度限制 |
+| `RateLimit-Remaining` | 此操作在本視窗中的剩餘請求次數 |
+| `RateLimit-Reset` | 此操作額度重置剩餘秒數 |
+| `Retry-After` | 僅在您觸發速率限制（[429 `RATE_LIMITED`](/concepts/errors#RATE_LIMITED)）時有此標頭，表距離下一次嘗試此操作的等待秒數 |
+   
+- *註2：若您的請求可以被 CDN 節點快取，則您的回應標頭中不會有 `RateLimit-*`資訊，也不會計入額度。
+- *註3：這邊的視窗指的是 Time Window，即該請求所屬的時間區間之可用額度上限。舉例來說，匿名讀取一則說說的速率限制是 60 次 / 每分鐘，則 `RateLimit-Limit: 60`。
 
-可被 CDN 快取的回應不帶 `RateLimit-*`，命中快取也不計入額度。
+## 達到速率限制時
 
-## 超過額度時
+當您的請求達到速率限制時，API 將會回傳 [429 `RATE_LIMITED`](/concepts/errors#RATE_LIMITED)，並在回應標頭中提供 `Retry-After`，告訴您距離下一次嘗試此操作需要等待多久。   
+此時，您的程式可以依照以下提供的範例進行退避，並在指定的秒數後重試：
 
-回 429 `RATE_LIMITED`。依 `Retry-After` 等待，不要立刻重試：
+<Callout type="error">若您在達到速率限制時仍然繼續發送請求，可能會觸發負載均衡器或 WAF 的風控策略。此時，您的連線地址有可能會被列入黑名單中；若您的應用程式在連線時遇到問題，或您認為部分風控策略有誤，請嘗試聯繫我們的支援團隊來取得進一步的協助。</Callout>
+<Callout type="info">針對錯誤 [500 `INTERNAL_ERROR`](/concepts/errors#INTERNAL_ERROR)、[503 `SERVICE_UNAVAILABLE`](/concepts/errors#SERVICE_UNAVAILABLE)，若說說未公布任何維護或停機資訊，有可能是您所在地區網路的連線問題，或者偶發的請求異常行為，您也可以使用相關策略重試。</Callout>
 
+### Python
+```python
+import time
+import requests
+
+def with_retry(url, attempts=3):
+    for attempt in range(attempts + 1):
+        response = requests.get(url, timeout=5)
+        if response.status_code != 429 or attempt == attempts:
+            return response
+        seconds = int(response.headers.get("Retry-After", 1))
+        time.sleep(seconds)
+```
+
+### JavaScript
 ```js
 async function withRetry(url, attempts = 3) {
   for (let attempt = 0; ; attempt += 1) {
@@ -50,5 +77,3 @@ async function withRetry(url, attempts = 3) {
   }
 }
 ```
-
-5xx 也可以用同樣的方式重試；4xx 不要重試，內容沒變，結果也不會變。

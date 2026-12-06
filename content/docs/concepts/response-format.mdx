@@ -1,22 +1,38 @@
 ---
 title: 回應格式
-description: 所有端點共用的結構與慣例。
+description: 說說 API 服務所有端點共用之回應結構與慣例。
 ---
 
 ## 成功
-
 ```json
 {
   "data": {},
-  "meta": { "request_id": "req_01JBXR2M8E7QK4T9" }
+  "meta": { "request_id": "req_N1JU-Y0NSa1g6kUSE1d3sU" }
+}
+```
+*以下範例適用於列表端點：
+```json
+{
+  "data": {},
+  "meta": {
+    "request_id": "req_N1JU-Y0NSa1g6kUSE1d3sU",
+    "pagination": {
+      "limit": 20,
+      "next_cursor": "HdPbkQPXctbJm_YcdojMuacwZMjlj4jNthHMAnW7wEKk...", 
+      "has_more": true 
+    }
+  }
 }
 ```
 
-列表多一個 `meta.pagination`，見[分頁](/concepts/pagination)。
+對於列表端點，meta 物件下會額外包含 `pagination` 物件資訊。對於詳細的說明，請參閱[游標分頁](/concepts/pagination)。
+
+<Callout type="info" title="例外">
+對於 [GET `/v1/categories`](/api/listCategories) 與 [GET `/v1/quotes/trending`](/api/listTrendingQuotes) 的 `data` 物件雖然也回傳陣列，但他們不分頁，所以 `meta` 下不存在 `pagination` 物件。
+</Callout>
 
 ## 失敗
-
-永遠是 JSON，即使請求 `format=text`：
+永遠是 JSON，即便請求 `format=text`：
 
 ```json
 {
@@ -31,35 +47,52 @@ description: 所有端點共用的結構與慣例。
       ]
     },
     "docs_url": "https://docs.shuoshuotw.xyz/errors#VALIDATION_FAILED",
-    "request_id": "req_01JBXR2M8E7QK4T9"
+    "request_id": "req_N1JU-Y0NSa1g6kUSE1d3sU"
   }
 }
 ```
 
-中英文訊息同時回傳，不依 `Accept-Language` 變化。程式請判斷 `code`，並能處理不認識的 code。
+您的應用程式可以根據 `error.code` 來判斷錯誤類型，並依照 `error.status` 來決定是否重試。   
+對於更詳細的錯誤碼與其說明，請參閱[錯誤訊息](/concepts/errors)。
 
-## 慣例
+## 依循慣例
+
+若未特別說明，表說說 API 遵循以下規範來設計：
 
 | 項目 | 規範 |
 |---|---|
-| 編碼 | 一律 UTF-8 |
-| 欄位命名 | `snake_case` |
-| 時間 | ISO 8601 UTC，含毫秒，如 `2026-11-01T09:30:00.000Z` |
-| ID | 小寫 UUID；路徑中不是 UUID 的 ID 回該資源的 404 |
-| 空值 | 欄位永遠存在，沒有值就是 `null`，不會省略 |
-| 未知查詢參數 | 忽略，方便自帶 cache buster |
-| 未知 JSON 欄位 | 拒絕，打錯欄位名不會默默成功 |
+| 編碼方式 |  UTF-8 |
+| 欄位命名 | snake_case |
+| 時間戳記 | ISO 8601 UTC（含毫秒） |
+| ID | 由小寫 uuid 構成；路徑中非 uuid 之 ID 回應 404 |
+| 空值 | 欄位永遠存在。對於不存在的內容值為 `null` |
+| 未知查詢參數 | 忽略 |
+| 未知 JSON 欄位 | 拒絕 |
 | 請求大小 | JSON 上限 16 KB |
-| 追蹤 | 所有回應都有 `X-Request-Id` |
+| 請求識別碼 | 對於所有回應，皆包含 `X-Request-Id` |
 
-## 長度
+## 長度計算
+說說 API 服務允許您使用 `max_length` 與 `min_length` 來限制查詢結果的長度，為此針對字串長度的嚴格定義進行說明。   
+對於所有字串長度之計算與限制，皆以 Unicode code point 為基準，並基於 NFKC 標準化形式。這意味著部份 Emoji 可能會不只占用一個字。
 
-`length` 與所有字數限制都以 Unicode code point 計算，所以組合 Emoji 會算成多個字。
+## 純文字請求
+說說 API 服務在部分端點允許您使用 `format=text` 來取得純文字回應。   
+對於這些端點之回傳內容，僅包含說說本文，結尾不換行。   
+不過，您依然可以在回應標頭中的 `X-Quote-Id`、`X-Request-Id` 取得該說說的 uuid 和請求識別碼，您可以將這些資訊紀錄於日誌文件中，以便追蹤與除錯。
+在您與我們的支援團隊聯繫時，也可以利用請求識別碼讓我們快速追蹤問題。
 
-## 純文字
+## CDN 與快取
+說說引入了快取機制來提升效能、降低伺服器負擔，同時減少您遇到[速率限制](/rate-limits)的可能性。
+從公開列表、清單到單一一則說說，皆可能被 CDN 快取，這意味著您接收到內容或資料並不一定是最新的，資料的延遲狀況將視您所處的網路環境與 CDN 節點而有所不同。在最差的情況下，CDN 節點中的快取資料與實際內容可能有至少 10 分鐘以上的延遲。   
+對於請求隨機內容（[GET `/v1/quotes/random`](/api/getRandomQuote)）與帶有 API Key 的請求不會通過 CDN 快取，雖然這可以保證您的請求內容永遠是最新的，但同時也需要考慮您的應用程式是否有機會觸發[速率限制](/rate-limits)。
+因此，您在設計應用程式時，應該同時考慮資料過時帶來的問題與提前觸發速率限制的風險，並採取最符合您需求的方案。
 
-`/v1/quotes/random` 與 `/v1/quotes/{id}` 支援 `format=text`：`Content-Type` 為 `text/plain; charset=utf-8`，內容只有說說本文，結尾沒有換行，說說 ID 放在 `X-Quote-Id` 標頭。
+<Callout type="idea" title="沒有想法嗎？">
+一個簡單的方法是，對於每次請求的請求不一定都需要帶上 API Key 來驗證身分，例如每 5 次新的請求才有一次帶上 API Key 來與伺服器通信，這樣可以降低觸發速率限制的風險，同時也能保證資料的即時性，特別是針對即時性要求較高的內容（如留言、按讚數、收藏數）等，您可以透過這樣的方式來確保資料的即時性，同時享受到 CDN 帶來的便利和低延遲。   
+同一台機器在相同的時間視窗中，操作配額限制是共享的，所以並不會出現因沒有帶上 API Key 而被豁免不計額度，反覆的切換請求策略（一次有 API Key，下一次沒有 API Key）也不會造成視窗中的操作配額限制被重置、或擁有更多額度。    
+> 若您欲了解更詳細的速率限制規則，請參閱[速率限制](/rate-limits)。   
+</Callout>
 
-## 快取
-
-公開列表與單一說說可能被 CDN 快取，數十秒內看到的內容可能不是最新。隨機端點與帶憑證的請求不走 CDN 快取。
+<Callout type="error" title="警告！">
+利用反向代理、偽造 MAC Address 等任何技術來企圖規避說說 API 使用限制、頻率限制或其他安全機制的行為均已違反說說 API 的[使用條款](/terms)，我方有權利在不事先通知您的情況下立即暫停或撤銷您的 API Key，亦或者對您的說說帳號進行處分、停權，同時保留法律追訴權，您不得有任何異議。
+</Callout>

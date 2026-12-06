@@ -4,11 +4,13 @@ import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ComponentProps } from "react";
+import { Access } from "@/components/access";
 import { OpenAPIPage, OpenAPIPageNoPlayground } from "@/components/api-page";
 import { Callout } from "@/components/callout";
 import { Pager } from "@/components/pager";
+import { Spoiler } from "@/components/spoiler";
 import { TocDone } from "@/components/toc-done";
-import { openapi } from "@/lib/openapi";
+import { openapi, spec } from "@/lib/openapi";
 import { source } from "@/lib/source";
 
 type Props = { params: Promise<{ slug?: string[] }> };
@@ -21,10 +23,10 @@ const isPrivate = ({ path }: Operation) => path.startsWith("/v1/me");
 
 function PlaygroundNote({ operations }: { operations: Operation[] }) {
   if (operations.some(isPrivate)) {
-    return <Callout type="info">這個端點可以用 API Key 呼叫，但瀏覽器只允許從主站呼叫，所以文件站的 Playground 無法試用。請從你的伺服器執行範例中的 curl 指令。</Callout>;
+    return <Callout type="info">此端點無法在 Playground 中試用。您可以使用範例中的 curl 指令在您的電腦上實際呼叫它。</Callout>;
   }
   if (operations.some(({ method }) => method.toLowerCase() !== "get")) {
-    return <Callout type="warn">在 Playground 送出寫入請求會動到真實資料。</Callout>;
+    return <Callout type="warn">提醒您，實際在 Playground 中執行此端點會操作到真實資料。</Callout>;
   }
   return null;
 }
@@ -51,11 +53,16 @@ export default async function Page({ params }: Props) {
           components={{
             ...defaultMdxComponents,
             Callout,
+            Spoiler,
             OpenAPIPage: async (mdxProps: ComponentProps<typeof OpenAPIPage>) => {
               const operations = (mdxProps as { operations?: Operation[] }).operations ?? [];
               const Render = operations.some(isPrivate) ? OpenAPIPageNoPlayground : OpenAPIPage;
               return (
                 <>
+                  {operations.map(({ path, method }) => {
+                    const operation = spec.paths[path]?.[method.toLowerCase()];
+                    return operation && <Access key={`${method} ${path}`} operation={operation} />;
+                  })}
                   <PlaygroundNote operations={operations} />
                   <Render {...(await openapi.preloadOpenAPIPage(page))} {...mdxProps} />
                 </>

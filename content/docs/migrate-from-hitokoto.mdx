@@ -1,71 +1,94 @@
 ---
 title: 從一言遷移
-description: 一言與說說的參數、欄位對照。
+description: 從一言短句接口遷移至說說 API
 ---
 
-說說的概念與一言相近。主要差別是類別改用看得懂的英文 key，錯誤會明確告訴你，並移除了有安全疑慮的格式。對照依 [一言開發者文件](https://developer.hitokoto.cn/sentence/)，2026-11-01 查閱。
+<Callout type="info">
+本章節的的部分內容參考了[一言開發者中心](https://developer.hitokoto.cn/sentence/)的相關文件與開發指南。   
+相關的接口與參數可能會隨著一言的更新而有所變動。當本章節的內容與一言官方文件不一致時，請以一言官方文件為準。   
+> 本章節上次更新是在：2026 / 11 / 01
+</Callout>
 
-## 請求
+我們在[歡迎](/)中曾提到，說說項目的啟動與開發有很大程度是受到中國[一言 Hitokoto.cn](https://hitokoto.cn/) 專案的啟發。
+如果您的應用程式已在在使用一言的語句接口，那麼您可以透過此指引快速將您的應用程式從一言 API 遷移至說說 API。
+在設計說說 API 接口時，我們的目標就是在保留一言大部分功能的同時，提供更安全、現代化且直覺的接口，讓開發者能夠更容易地使用。
 
+## 請求語句
+
+以下針對一言與說說接口的類別與參數差異進行說明，以 **隨機請求動畫與遊戲分類的語句，並以 `text` 格式回傳** 作為例子：
+
+在使用一言接口時，你需要透過以下方式來取得達成上述請求：    
 ```bash
-# 一言
 curl "https://v1.hitokoto.cn/?c=a&c=c&encode=text"
+```
 
-# 說說
+在使用說說 API 時，你可以透過以下方式來達成相同的請求：   
+```bash
 curl "https://api.shuoshuotw.xyz/v1/quotes/random?categories=anime,game&format=text"
 ```
 
-| 一言 | 說說 | 差別 |
+| 一言接口 | 說說 API | 差異 |
 |---|---|---|
-| `c=a&c=c`（單字母類別碼） | `categories=anime,game` | 英文 key 自帶語意，不需查表 |
-| 無 | `exclude_categories=ai` | 新增排除能力 |
-| 未知 `c` 當作「動畫」 | 400 與欄位錯誤 | 打錯字會立刻發現 |
-| `encode=text\|json\|js` | `format=text\|json` | 移除 `js`：回傳可執行腳本有 XSS 風險 |
-| `charset=utf-8\|gbk` | 移除 | 一律 UTF-8 |
-| `callback`（JSONP） | 移除 | CORS 已足夠，JSONP 是安全風險 |
-| `select` | 移除 | 不綁定 DOM |
-| `max_length` 預設 30 | 預設不限 | 預設值不該默默過濾資料 |
+| `c=a&c=c` | `categories=anime,game` | 說說的類別自帶語意，不需要額外查表 |
+| - | `exclude_categories=ai` | 說說 API 提供排除、過濾特定類別之功能 |
+| 未知類別將作為動畫處理 | [400 `VALIDATION_FAILED`](/concepts/errors#VALIDATION_FAILED) | 說說 API 不預設未知類別的處理方式 |
+| `encode=text\|json\|js` | `format=text\|json` | 移除 `js` 格式來避免 XSS 風險 |
+| `charset=utf-8\|gbk` | - | 對於繁體中文使用者，沒有使用 GBK 編碼的需求 |
+| `callback`（JSONP） | - | 允許異步函式存在隱患 |
+| `select` | - | 隨 `callback` 而一同移除 |
+| `max_length` 預設 30 | 不限 | 說說 API 不預設回應語句的最大長度 |
 
-## 回應
+## 安全地處理回應
 
+對於一言接口，你可能會使用以下方式來處理回應：   
 ```js
-// 一言
 const { hitokoto, from, from_who } = await response.json();
+```
 
-// 說說
+對於說說 API，你可以使用以下方式來處理回應：   
+```js
 const { data } = await response.json();
 const { content, source_from } = data;
 ```
 
-| 一言 | 說說 |
-|---|---|
-| `hitokoto` | `content` |
-| `type: "f"` | `category: { key, name }` |
-| `from`、`from_who` | `source_from`（合併為一個自由填寫的欄位） |
-| `creator`、`creator_uid` | `submitter: { id, username, deleted }` |
-| `reviewer` | 移除：信任制沒有事前審核者 |
-| `created_at: "1621833280"` | ISO 8601 |
-| `id` + `uuid` | 只有 `id`（UUID） |
+針對一言與說說在回傳 JSON 格式時的鍵值差異，您可以參考下表來修改您的程式碼：
 
-## 限流與錯誤
+| 回傳資料 | 一言接口 | 說說 API |
+|---|---|---|
+| 短句內容 | `hitokoto` | `content` |
+| 短句所屬類別 | `type: "f"` | `category: { key, name }` |
+| 短句來源資訊 | `from`、`from_who` | `source_from` |
+| 短句提交者（註1） | `creator`、`creator_uid` | `submitter: { id, username, deleted }` |
+| 審核者 | `reviewer` | 移除：預設信任制無事前審核者 |
+| 提交時間戳記 | `created_at: "1621833280"` | ISO 8601 |
+| 短句 UID | `id` + `uuid` | 僅有 `id`（UUID） |
 
-一言文件未定義錯誤格式與 HTTP 狀態；說說有完整的[錯誤碼](/errors)，也回傳[標準限流標頭](/rate-limits#標頭)，你可以自行退避。
+- *註1：說說 API 保證使用者刪除其帳號時，其提交內容之 username 依然可以被正常顯示，並做出標示來區分使用者使否已刪除。
 
-## 類別對照
+## 速率限制與錯誤處理
 
-| 一言 | 說說 |
-|---|---|
-| `a` 動畫 | `anime` |
-| `b` 漫畫 | `manga` |
-| `c` 遊戲 | `game` |
-| `d` 文學 | `literature` |
-| `e` 原創 | `original` |
-| `f` 來自網路 | `internet` |
-| `g` 其他 | `other` |
-| `h` 影視 | `flim` |
-| `i` 詩詞 | `poetry` |
-| `j` 網易雲 | `music` |
-| `k` 哲學 | `philosophy` |
-| `l` 抖機靈 | 沒有直接對應，可用 `internet` 或 `anti-motiv` |
+在一言的開發文件中並未詳細定義錯誤格式與 HTTP 狀態碼，我們無法準確得知相關資訊並提供對照表。   
+說說 API 提供開發者完整的[錯誤碼](/concepts/errors)、錯誤資訊；亦提供[速率限制](/rate-limits)的詳細說明與相關的回應標頭。遷移至說說 API 後，您可以更輕鬆且安全地處理錯誤與速率限制。
 
-說說另有 `ai` 與 `anti-motiv`（毒雞湯）。
+## 短句類別對照
+
+| 類別 | 一言接口類別代碼 | 說說 API 類別鍵值 |
+|---|---|---|
+| 動畫 | `a` | `anime` |
+| 漫畫 | `b` | `manga` |
+| 遊戲 | `c` | `game` |
+| 文學 | `d` | `literature` |
+| 原創 | `e` | `original` |
+| 網路 | `f` | `internet` |
+| 其他 | `g` | `other` |
+| 影視 | `h` | `flim` |
+| 詩詞 | `i` | `poetry` |
+| 網易雲音樂 | `j` | -（註2） |
+| 哲學 | `k` | `philosophy` |
+| 抖機靈 | `l` | -（註3） |
+| 音樂 | - | `music` |
+| AI | - | `ai` |
+| 毒雞湯 | - | `anti-motiv` |
+
+- *註2：在說說 API 中，您可以使用 `music` 來取代該類別。
+- *註3：根據一言官方的描述，「抖機靈」意旨笑話、腦筋急轉彎或段子等短句。對於本類別，您可以使用 `internet`、`other` 與 `anti-motiv` 來取代。
