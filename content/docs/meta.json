@@ -5,16 +5,16 @@
     "quickstart",
     "authentication",
     "rate-limits",
-    "errors",
     "security",
     "migrate-from-hitokoto",
     "changelog",
     "terms",
-    "---共用規範---",
+    "---共用規格---",
+    "concepts/categories",
     "concepts/response-format",
     "concepts/pagination",
-    "concepts/categories",
-    "---API 參考---",
+    "concepts/errors",
+    "---API 端點---",
     "...api"
   ]
 }

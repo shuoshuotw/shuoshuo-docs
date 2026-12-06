@@ -41,11 +41,12 @@ for (const [route, { html }] of pages) {
   }
 }
 
-// Every docs_url Core can send has to land somewhere
-const errors = pages.get("/errors");
+// Every docs_url Core can send has to land somewhere: /errors passes its #CODE on to /concepts/errors
+if (!pages.has("/errors")) problems.push("/errors was not generated");
+const errors = pages.get("/concepts/errors");
 const codes = [...readFileSync("openapi/errors.yaml", "utf8").matchAll(/^([A-Z][A-Z_]+):$/gm)].map((match) => match[1]);
-if (!errors) problems.push("/errors was not generated");
-else for (const code of codes) if (!errors.ids.has(code)) problems.push(`/errors: no anchor for ${code}`);
+if (!errors) problems.push("/concepts/errors was not generated");
+else for (const code of codes) if (!errors.ids.has(code)) problems.push(`/concepts/errors: no anchor for ${code}`);
 if (codes.length === 0) problems.push("errors.yaml lists no codes");
 
 // SEC-18: Fumadocs' proxy would forward Authorization (T-28)
